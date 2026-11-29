@@ -1,0 +1,88 @@
+services:
+  db-estudiantes:
+    image: mysql:8.0
+    container_name: db_estudiantes
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_DATABASE: db_estudiantes
+    ports:
+      - "3307:3306"
+    volumes:
+      - ./db/init-estudiantes.sql:/docker-entrypoint-initdb.d/init.sql
+      - vol_estudiantes:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-prootpassword"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  db-cursos:
+    image: mysql:8.0
+    container_name: db_cursos
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_DATABASE: db_cursos
+    ports:
+      - "3308:3306"
+    volumes:
+      - ./db/init-cursos.sql:/docker-entrypoint-initdb.d/init.sql
+      - vol_cursos:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-prootpassword"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  ms-estudiantes:
+    build: ./ms-estudiantes
+    container_name: ms_estudiantes
+    restart: always
+    ports:
+      - "3001:3001"
+    environment:
+      PORT: 3001
+      DB_HOST: db-estudiantes
+      DB_PORT: 3306
+      DB_USER: root
+      DB_PASSWORD: rootpassword
+      DB_NAME: db_estudiantes
+    depends_on:
+      db-estudiantes:
+        condition: service_healthy
+
+  ms-cursos:
+    build: ./ms-cursos
+    container_name: ms_cursos
+    restart: always
+    ports:
+      - "3002:3002"
+    environment:
+      PORT: 3002
+      DB_HOST: db-cursos
+      DB_PORT: 3306
+      DB_USER: root
+      DB_PASSWORD: rootpassword
+      DB_NAME: db_cursos
+    depends_on:
+      db-cursos:
+        condition: service_healthy
+
+  api-gateway:
+    build: ./api-gateway
+    container_name: api_gateway
+    restart: always
+    ports:
+      - "3000:3000"
+    environment:
+      PORT: 3000
+      ESTUDIANTES_URL: http://ms-estudiantes:3001
+      CURSOS_URL: http://ms-cursos:3002
+    depends_on:
+      - ms-estudiantes
+      - ms-cursos
+
+volumes:
+  vol_estudiantes:
+  vol_cursos:
